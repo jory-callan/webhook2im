@@ -1,0 +1,15 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: webhook2im
+  namespace: webhook2im
+  labels:
+    app: webhook2im
+spec:
+  ports:
+    - port: 3000
+      targetPort: http
+      name: http
+  selector:
+    app: webhook2im

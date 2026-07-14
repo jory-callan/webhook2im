@@ -1,0 +1,15 @@
+{
+  "name": "webhook2im",
+  "version": "1.0.0",
+  "description": "Webhook → IM (飞书/钉钉/企微) 转发服务",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "node --watch app.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "handlebars": "^4.7.8",
+    "js-yaml": "^4.1.0"
+  }
+}

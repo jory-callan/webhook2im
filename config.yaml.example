@@ -1,0 +1,58 @@
+# webhook2im 配置示例
+# 复制为 config.yaml 并修改 webhook_url 后使用
+port: 3000
+
+# ── 路由表 ──────────────────────────────────────────────
+routes:
+  # ── AlertManager 告警 -> 多平台 ──────────────────────
+  - path: /alertmanager
+    # transform: 将原始 webhook JSON 渲染为纯文本
+    # 支持 Handlebars 模板语法，内置 helper: upper/lower/eq/ne/default/json/len/datetime/severity_icon/truncate
+    transform: |
+      {{#if (eq status "resolved")}}✅ 告警已恢复 ({{len alerts}}条){{else}}{{#if (eq status "firing")}}🚨 告警触发 ({{len alerts}}条){{else}}📊 告警通知 ({{len alerts}}条){{/if}}{{/if}}
+      ━━━━━━━━━━━━━━━━━━━━━━━━━
+      {{#each alerts}}
+      {{severity_icon labels.severity}} [{{upper status}}] {{labels.alertname}}
+      命名空间: {{default labels.namespace "-"}}
+      实例: {{truncate (default labels.instance "-") 60}}
+      描述: {{default annotations.description "-"}}
+      摘要: {{default annotations.summary "-"}}
+      当前值: {{default annotations.value (default labels.value "-")}}
+      开始: {{datetime startsAt}}
+      {{#if endsAt}}结束: {{datetime endsAt}}{{/if}}
+      {{#if annotations.runbook_url}}手册: {{truncate annotations.runbook_url 80}}{{/if}}
+      ───────────────────────────
+      {{/each}}
+    outputs:
+      # 飞书纯文本
+      - type: feishu-text
+        webhook_url: "https://open.feishu.cn/open-apis/bot/v2/hook/your-feishu-webhook"
+
+      # 飞书卡片（支持 markdown 内容）
+      - type: feishu-card
+        webhook_url: "https://open.feishu.cn/open-apis/bot/v2/hook/your-feishu-webhook"
+
+      # 钉钉纯文本
+      # - type: dingtalk-text
+      #   webhook_url: "https://oapi.dingtalk.com/robot/send?access_token=xxx"
+
+      # 钉钉 Markdown
+      # - type: dingtalk-markdown
+      #   webhook_url: "https://oapi.dingtalk.com/robot/send?access_token=xxx"
+      #   title: "{{alerts.0.labels.alertname}}"
+
+      # 企业微信纯文本
+      # - type: wework-text
+      #   webhook_url: "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxx"
+
+      # 企业微信 Markdown
+      # - type: wework-markdown
+      #   webhook_url: "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxx"
+
+  # ── 通用 webhook 示例 ──────────────────────────────
+  - path: /generic
+    transform: |
+      {{message}}
+    outputs:
+      - type: feishu-text
+        webhook_url: "https://open.feishu.cn/open-apis/bot/v2/hook/your-feishu-webhook"
