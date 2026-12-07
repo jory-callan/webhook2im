@@ -1,6 +1,6 @@
 {
   "name": "webhook2im",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Webhook → IM (飞书/钉钉/企微) 转发服务",
   "main": "app.js",
   "scripts": {
