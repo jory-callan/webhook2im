@@ -99,7 +99,7 @@ output 中的额外字段（如 `title`）也支持 Handlebars 模板渲染。
 - **重试**：仅对网络错误 / `429` / `5xx` 做指数退避重试，`4xx` 不重试；总尝试次数受 `retry.max_attempts` 限制。
 - **连接池**：出站使用 keep-alive 连接复用 + 超时，高 QPS 下避免反复握手和端口耗尽。
 - **热加载**：修改配置文件无需重启。程序监听配置**目录**（兼容 k8s Secret 软链替换），也可发送 `SIGHUP` 触发；重载失败会保留旧配置。
-- **可观测**：`GET /health` 返回路由数/队列深度/并发数；`GET /metrics` 返回 `received/rendered/enqueued/dropped/sent_ok/failed/retried` 等计数。
+- **可观测**：`GET /health` 返回本进程的路由数/队列深度/并发数；`GET /metrics` 由主进程在 `metrics_port`（默认 `9090`）暴露**所有 worker 汇总后**的 Prometheus 文本指标，`workers > 1` 时数据依然完整。
 
 > k8s 中请将 Secret 以**目录**方式挂载（不要用 `subPath`），否则配置更新不会反映到容器内，热加载无法生效。
 
@@ -125,6 +125,11 @@ curl -X POST http://localhost:3000/alertmanager \
 ## 健康检查
 
 ```bash
+# 业务端口：本进程健康状态
 curl http://localhost:3000/health
-curl http://localhost:3000/metrics
+
+# 指标端口：所有 worker 汇总后的 Prometheus 指标
+curl http://localhost:9090/metrics
 ```
+
+`metrics_port` 可用配置或环境变量 `METRICS_PORT` 覆盖，设为 `0` 关闭指标服务。

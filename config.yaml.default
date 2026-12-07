@@ -3,6 +3,7 @@
 # 下面每一项的值 = 程序内置默认值；省略某项即等价于使用该默认值。
 
 port: 3000                       # 监听端口
+metrics_port: 9090               # 指标端口（主进程汇总所有 worker），0 = 关闭（可用环境变量 METRICS_PORT 覆盖）
 workers: 0                       # worker 进程数，0 = 使用全部 CPU 核心（可用环境变量 WORKERS 覆盖）
 timeout_ms: 10000                # 出站 HTTP 请求超时（毫秒）
 concurrency: 16                  # 每个投递目标的发送并发数
