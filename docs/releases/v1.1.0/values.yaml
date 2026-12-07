@@ -1,0 +1,88 @@
+# webhook2im 部署 values（配合 charts/generic-app 使用）
+# 用法：helm install webhook2im ./charts/generic-app -f apps/webhook2im/values.yaml
+
+# 固定资源名，保持与原 deploy 清单一致（webhook2im / webhook2im-config）。
+fullnameOverride: webhook2im
+
+podTemplate:
+  spec:
+    containers:
+      - name: app
+        image: ghcr.io/jory-callan/webhook2im:1.1.0
+        imagePullPolicy: IfNotPresent
+        ports:
+          - name: http
+            containerPort: 3000
+            protocol: TCP
+          - name: metrics
+            containerPort: 9090
+            protocol: TCP
+        env:
+          - name: CONFIG_PATH
+            value: /app/config/config.yaml
+          - name: WORKERS
+            value: "0"
+        resources:
+          limits:
+            cpu: 500m
+            memory: 256Mi
+          requests:
+            cpu: 50m
+            memory: 64Mi
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 5
+          periodSeconds: 15
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 3
+          periodSeconds: 10
+
+service:
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+    - name: metrics
+      port: 9090
+      targetPort: metrics
+      protocol: TCP
+
+# 启用监控时抓取主进程汇总的指标端口
+monitor:
+  enabled: true
+  type: service
+  port: metrics
+
+secrets:
+  - name: config
+    mountPath: /app/config
+    stringData:
+      config.yaml: |
+        port: 3000
+        workers: 0
+        routes:
+          - path: /alertmanager
+            transform: |
+              {{#if (eq status "resolved")}}✅ 告警已恢复 ({{len alerts}}条){{else}}{{#if (eq status "firing")}}🚨 告警触发 ({{len alerts}}条){{else}}📊 告警通知 ({{len alerts}}条){{/if}}{{/if}}
+              ━━━━━━━━━━━━━━━━━━━━━━━━━
+              {{#each alerts}}
+              {{severity_icon labels.severity}} [{{upper status}}] {{labels.alertname}}
+              命名空间: {{default labels.namespace "-"}}
+              实例: {{truncate (default labels.instance "-") 60}}
+              描述: {{default annotations.description "-"}}
+              摘要: {{default annotations.summary "-"}}
+              当前值: {{default annotations.value (default labels.value "-")}}
+              开始: {{datetime startsAt}}
+              {{#if endsAt}}结束: {{datetime endsAt}}{{/if}}
+              {{#if annotations.runbook_url}}手册: {{truncate annotations.runbook_url 80}}{{/if}}
+              ───────────────────────────
+              {{/each}}
+            outputs:
+              - type: feishu-text
+                webhook_url: "https://open.feishu.cn/open-apis/bot/v2/hook/your-feishu-webhook"
