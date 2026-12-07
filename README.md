@@ -25,10 +25,11 @@ Webhook → IM（飞书/钉钉/企业微信）转发服务。纯配置驱动，�
 # 安装依赖
 npm install
 
-# 修改配置
+# 复制默认配置（含全部配置项及默认值）并修改 webhook_url
+cp config.yaml.default config.yaml
 vim config.yaml
 
-# 启动
+# 启动（workers=0 时自动用满 CPU 核心）
 npm start
 ```
 
@@ -88,6 +89,20 @@ Handlebars 模板，将原始 webhook JSON 渲染为纯文本。支持内置 hel
 
 output 中的额外字段（如 `title`）也支持 Handlebars 模板渲染。
 
+## 性能 / 限流 / 热加载
+
+- **多核**：`workers`（或环境变量 `WORKERS`）控制 worker 数，`0` 表示用满所有 CPU 核心。
+- **异步投递**：入口只做「渲染 + 入队」，立即返回 `202 { ok: true, queued }`；实际发送由后台并发 worker 完成。
+- **有界队列**：每个目标 `max_pending` 上限，超限丢弃最旧消息，防止内存无限增长（计入 `dropped` 指标）。
+- **合并（coalesce）**：窗口内的多条消息合并成一条发送，削峰并降低告警噪音；`enabled: false` 可关闭。
+- **限流**：`rate_limit.per_minute`（`0` 为不限流，可按单个 output 覆盖），对 IM 平台限流做保护。
+- **重试**：仅对网络错误 / `429` / `5xx` 做指数退避重试，`4xx` 不重试；总尝试次数受 `retry.max_attempts` 限制。
+- **连接池**：出站使用 keep-alive 连接复用 + 超时，高 QPS 下避免反复握手和端口耗尽。
+- **热加载**：修改配置文件无需重启。程序监听配置**目录**（兼容 k8s Secret 软链替换），也可发送 `SIGHUP` 触发；重载失败会保留旧配置。
+- **可观测**：`GET /health` 返回路由数/队列深度/并发数；`GET /metrics` 返回 `received/rendered/enqueued/dropped/sent_ok/failed/retried` 等计数。
+
+> k8s 中请将 Secret 以**目录**方式挂载（不要用 `subPath`），否则配置更新不会反映到容器内，热加载无法生效。
+
 ## 测试
 
 ```bash
@@ -111,4 +126,5 @@ curl -X POST http://localhost:3000/alertmanager \
 
 ```bash
 curl http://localhost:3000/health
+curl http://localhost:3000/metrics
 ```
